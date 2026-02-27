@@ -8,6 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const db = new Database("al_mawarid.db");
+db.pragma('foreign_keys = ON');
 
 // Initialize Database
 db.exec(`
@@ -60,6 +61,15 @@ db.exec(`
     FOREIGN KEY(invoice_id) REFERENCES invoices(id),
     FOREIGN KEY(product_id) REFERENCES products(id)
   );
+
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT
+  );
+
+  INSERT OR IGNORE INTO settings (key, value) VALUES ('company_name', 'الموارد للمحاسبة');
+  INSERT OR IGNORE INTO settings (key, value) VALUES ('currency', '$');
+  INSERT OR IGNORE INTO settings (key, value) VALUES ('tax_enabled', 'false');
 `);
 
 const app = express();
@@ -242,6 +252,52 @@ app.get("/api/reports/summary", (req, res) => {
     stockValue: stockValue.total || 0,
     lowStockCount: lowStock.count || 0
   });
+});
+
+app.get("/api/reports/detailed", (req, res) => {
+  const salesByMonth = db.prepare(`
+    SELECT strftime('%Y-%m', date) as month, SUM(total) as total 
+    FROM invoices 
+    WHERE type='sales' 
+    GROUP BY month 
+    ORDER BY month DESC 
+    LIMIT 6
+  `).all();
+
+  const topProducts = db.prepare(`
+    SELECT p.name, SUM(ii.quantity) as total_qty, SUM(ii.subtotal) as total_sales
+    FROM invoice_items ii
+    JOIN products p ON ii.product_id = p.id
+    JOIN invoices i ON ii.invoice_id = i.id
+    WHERE i.type = 'sales'
+    GROUP BY p.id
+    ORDER BY total_sales DESC
+    LIMIT 5
+  `).all();
+
+  const inventoryByCategory = db.prepare(`
+    SELECT category, SUM(stock) as total_stock, SUM(stock * price) as total_value
+    FROM products
+    GROUP BY category
+  `).all();
+
+  res.json({ salesByMonth, topProducts, inventoryByCategory });
+});
+
+// Settings
+app.get("/api/settings", (req, res) => {
+  const settings = db.prepare("SELECT * FROM settings").all();
+  const settingsObj = settings.reduce((acc, curr) => ({ ...acc, [curr.key]: curr.value }), {});
+  res.json(settingsObj);
+});
+
+app.post("/api/settings", (req, res) => {
+  const { company_name, currency, tax_enabled } = req.body;
+  const upsert = db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)");
+  upsert.run('company_name', company_name);
+  upsert.run('currency', currency);
+  upsert.run('tax_enabled', String(tax_enabled));
+  res.json({ success: true });
 });
 
 async function startServer() {

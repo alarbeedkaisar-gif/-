@@ -208,6 +208,10 @@ export default function App() {
         return <EntityView type="customer" onRefresh={fetchData} onBack={() => setActiveTab('dashboard')} />;
       case 'suppliers':
         return <EntityView type="supplier" onRefresh={fetchData} onBack={() => setActiveTab('dashboard')} />;
+      case 'reports':
+        return <ReportsView onBack={() => setActiveTab('dashboard')} />;
+      case 'settings':
+        return <SettingsView onBack={() => setActiveTab('dashboard')} />;
       default:
         return <div className="p-8 text-center text-slate-500">قريباً...</div>;
     }
@@ -289,7 +293,176 @@ export default function App() {
   );
 }
 
-// --- Sub-Views ---
+const ReportsView = ({ onBack }: { onBack: () => void }) => {
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/reports/detailed')
+      .then(res => res.json())
+      .then(setData)
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) return <div className="h-full flex items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div></div>;
+
+  return (
+    <div className="space-y-8">
+      <div className="flex items-center gap-4">
+        <button onClick={onBack} className="p-2 hover:bg-slate-100 rounded-xl text-slate-500 transition-colors">
+          <ArrowUpRight className="rotate-90" size={24} />
+        </button>
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">التقارير المالية</h2>
+          <p className="text-slate-500 text-sm">تحليل المبيعات والمخزون والأداء العام</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+          <h3 className="font-bold text-slate-900 mb-6">المبيعات الشهرية</h3>
+          <div className="space-y-4">
+            {data?.salesByMonth.map((item: any) => (
+              <div key={item.month} className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-600 font-medium">{item.month}</span>
+                  <span className="font-bold text-slate-900">{item.total.toLocaleString()} $</span>
+                </div>
+                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                  <div 
+                    className="bg-blue-600 h-full rounded-full transition-all duration-1000" 
+                    style={{ width: `${Math.min(100, (item.total / (data.salesByMonth[0]?.total || 1)) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+          <h3 className="font-bold text-slate-900 mb-6">المنتجات الأكثر مبيعاً (بالقيمة)</h3>
+          <div className="space-y-4">
+            {data?.topProducts.map((item: any) => (
+              <div key={item.name} className="flex items-center justify-between p-3 rounded-xl bg-slate-50">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600">
+                    <Package size={16} />
+                  </div>
+                  <span className="font-bold text-slate-900">{item.name}</span>
+                </div>
+                <div className="text-left">
+                  <p className="font-bold text-slate-900">{item.total_sales.toLocaleString()} $</p>
+                  <p className="text-[10px] text-slate-500">{item.total_qty} وحدة مباعة</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm lg:col-span-2">
+          <h3 className="font-bold text-slate-900 mb-6">توزيع المخزون حسب الفئة</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {data?.inventoryByCategory.map((item: any) => (
+              <div key={item.category} className="p-4 rounded-xl border border-slate-100 bg-slate-50">
+                <p className="text-slate-500 text-xs mb-1">{item.category || 'بدون فئة'}</p>
+                <p className="text-lg font-bold text-slate-900">{item.total_value.toLocaleString()} $</p>
+                <p className="text-[10px] text-slate-500">{item.total_stock} وحدة في المخزن</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const SettingsView = ({ onBack }: { onBack: () => void }) => {
+  const [settings, setSettings] = useState({ company_name: '', currency: '$', tax_enabled: false });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/settings')
+      .then(res => res.json())
+      .then(data => setSettings({ ...data, tax_enabled: data.tax_enabled === 'true' }))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings)
+      });
+      alert('تم حفظ الإعدادات بنجاح');
+    } catch (err) {
+      alert('حدث خطأ أثناء الحفظ');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div className="h-full flex items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div></div>;
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-8">
+      <div className="flex items-center gap-4">
+        <button onClick={onBack} className="p-2 hover:bg-slate-100 rounded-xl text-slate-500 transition-colors">
+          <ArrowUpRight className="rotate-90" size={24} />
+        </button>
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">إعدادات النظام</h2>
+          <p className="text-slate-500 text-sm">تخصيص معلومات الشركة والخيارات العامة</p>
+        </div>
+      </div>
+
+      <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-6">
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-2">اسم الشركة</label>
+          <input 
+            type="text" 
+            className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+            value={settings.company_name}
+            onChange={e => setSettings({ ...settings, company_name: e.target.value })}
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-2">العملة الافتراضية</label>
+          <input 
+            type="text" 
+            className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+            value={settings.currency}
+            onChange={e => setSettings({ ...settings, currency: e.target.value })}
+          />
+        </div>
+
+        <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl">
+          <div>
+            <p className="font-bold text-slate-900">تفعيل الضريبة (15%)</p>
+            <p className="text-xs text-slate-500">إضافة الضريبة تلقائياً للفواتير</p>
+          </div>
+          <button 
+            onClick={() => setSettings({ ...settings, tax_enabled: !settings.tax_enabled })}
+            className={`w-12 h-6 rounded-full transition-colors relative ${settings.tax_enabled ? 'bg-blue-600' : 'bg-slate-300'}`}
+          >
+            <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${settings.tax_enabled ? 'left-1' : 'left-7'}`} />
+          </button>
+        </div>
+
+        <button 
+          onClick={handleSave}
+          disabled={saving}
+          className="w-full bg-blue-600 text-white py-4 rounded-xl font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-200 disabled:opacity-50"
+        >
+          {saving ? 'جاري الحفظ...' : 'حفظ الإعدادات'}
+        </button>
+      </div>
+    </div>
+  );
+};
 
 const InventoryView = ({ products, onRefresh, onBack }: { products: Product[], onRefresh: () => void, onBack: () => void }) => {
   const [showModal, setShowModal] = useState(false);
@@ -324,12 +497,14 @@ const InventoryView = ({ products, onRefresh, onBack }: { products: Product[], o
     if (!selectedId) return;
     try {
       const res = await fetch(`/api/products/${selectedId}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete');
+      
       setShowConfirm(false);
       setSelectedId(null);
       onRefresh();
-    } catch (err) {
-      alert('حدث خطأ أثناء الحذف');
+    } catch (err: any) {
+      alert(`لا يمكن حذف المنتج: ${err.message === 'FOREIGN KEY constraint failed' ? 'المنتج مرتبط بفواتير موجودة' : err.message}`);
     }
   };
 
@@ -556,12 +731,14 @@ const InvoicesView = ({ invoices, products, onRefresh, onBack }: { invoices: Inv
     if (!selectedId) return;
     try {
       const res = await fetch(`/api/invoices/${selectedId}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete');
+      
       setShowConfirm(false);
       setSelectedId(null);
       onRefresh();
-    } catch (err) {
-      alert('حدث خطأ أثناء حذف الفاتورة');
+    } catch (err: any) {
+      alert(`حدث خطأ أثناء حذف الفاتورة: ${err.message}`);
     }
   };
 
@@ -787,13 +964,15 @@ const EntityView = ({ type, onRefresh, onBack }: { type: 'customer' | 'supplier'
     if (!selectedId) return;
     try {
       const res = await fetch(`/api/${type}s/${selectedId}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete');
+      
       setShowConfirm(false);
       setSelectedId(null);
       fetch(`/api/${type}s`).then(res => res.json()).then(setEntities);
       onRefresh();
-    } catch (err) {
-      alert('حدث خطأ أثناء الحذف');
+    } catch (err: any) {
+      alert(`لا يمكن الحذف: ${err.message === 'FOREIGN KEY constraint failed' ? 'هذا السجل مرتبط بفواتير موجودة' : err.message}`);
     }
   };
 
