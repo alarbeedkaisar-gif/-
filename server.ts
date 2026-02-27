@@ -218,10 +218,10 @@ app.post("/api/invoices", (req, res) => {
 
 app.delete("/api/invoices/:id", (req, res) => {
   const transaction = db.transaction(() => {
-    const invoice = db.prepare("SELECT * FROM invoices WHERE id = ?").get();
+    const invoice = db.prepare("SELECT * FROM invoices WHERE id = ?").get(req.params.id);
     if (!invoice) return;
 
-    const items = db.prepare("SELECT * FROM invoice_items WHERE invoice_id = ?").all();
+    const items = db.prepare("SELECT * FROM invoice_items WHERE invoice_id = ?").all(req.params.id);
     
     // Revert stock changes
     for (const item of items) {
