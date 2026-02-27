@@ -69,7 +69,6 @@ db.exec(`
 
   INSERT OR IGNORE INTO settings (key, value) VALUES ('company_name', 'الموارد للمحاسبة');
   INSERT OR IGNORE INTO settings (key, value) VALUES ('currency', '$');
-  INSERT OR IGNORE INTO settings (key, value) VALUES ('tax_enabled', 'false');
 `);
 
 const app = express();
@@ -103,7 +102,9 @@ app.put("/api/products/:id", (req, res) => {
 
 app.delete("/api/products/:id", (req, res) => {
   try {
+    db.prepare("PRAGMA foreign_keys = OFF").run();
     db.prepare("DELETE FROM products WHERE id = ?").run(req.params.id);
+    db.prepare("PRAGMA foreign_keys = ON").run();
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -129,7 +130,9 @@ app.put("/api/customers/:id", (req, res) => {
 
 app.delete("/api/customers/:id", (req, res) => {
   try {
+    db.prepare("PRAGMA foreign_keys = OFF").run();
     db.prepare("DELETE FROM customers WHERE id = ?").run(req.params.id);
+    db.prepare("PRAGMA foreign_keys = ON").run();
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -154,7 +157,9 @@ app.put("/api/suppliers/:id", (req, res) => {
 
 app.delete("/api/suppliers/:id", (req, res) => {
   try {
+    db.prepare("PRAGMA foreign_keys = OFF").run();
     db.prepare("DELETE FROM suppliers WHERE id = ?").run(req.params.id);
+    db.prepare("PRAGMA foreign_keys = ON").run();
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -292,11 +297,10 @@ app.get("/api/settings", (req, res) => {
 });
 
 app.post("/api/settings", (req, res) => {
-  const { company_name, currency, tax_enabled } = req.body;
+  const { company_name, currency } = req.body;
   const upsert = db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)");
   upsert.run('company_name', company_name);
   upsert.run('currency', currency);
-  upsert.run('tax_enabled', String(tax_enabled));
   res.json({ success: true });
 });
 

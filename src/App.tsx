@@ -212,6 +212,8 @@ export default function App() {
         return <ReportsView onBack={() => setActiveTab('dashboard')} />;
       case 'settings':
         return <SettingsView onBack={() => setActiveTab('dashboard')} />;
+      case 'notifications':
+        return <NotificationsView products={products} onBack={() => setActiveTab('dashboard')} />;
       default:
         return <div className="p-8 text-center text-slate-500">قريباً...</div>;
     }
@@ -270,9 +272,14 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-4">
-            <button className="p-2 text-slate-500 hover:bg-slate-100 rounded-xl relative">
+            <button 
+              onClick={() => setActiveTab('notifications')}
+              className={`p-2 rounded-xl relative transition-colors ${activeTab === 'notifications' ? 'bg-blue-100 text-blue-600' : 'text-slate-500 hover:bg-slate-100'}`}
+            >
               <Bell size={20} />
-              <span className="absolute top-2 left-2 w-2 h-2 bg-rose-500 rounded-full border-2 border-white"></span>
+              {summary && summary.lowStockCount > 0 && (
+                <span className="absolute top-2 left-2 w-2 h-2 bg-rose-500 rounded-full border-2 border-white"></span>
+              )}
             </button>
             <div className="h-10 w-10 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600 font-bold">
               KA
@@ -292,6 +299,60 @@ export default function App() {
     </div>
   );
 }
+
+const NotificationsView = ({ products, onBack }: { products: Product[], onBack: () => void }) => {
+  const lowStockProducts = products.filter(p => p.stock <= p.min_stock);
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-8">
+      <div className="flex items-center gap-4">
+        <button onClick={onBack} className="p-2 hover:bg-slate-100 rounded-xl text-slate-500 transition-colors">
+          <ArrowUpRight className="rotate-90" size={24} />
+        </button>
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">مركز التنبيهات</h2>
+          <p className="text-slate-500 text-sm">متابعة التنبيهات الهامة وحالة النظام</p>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        {lowStockProducts.length > 0 ? (
+          lowStockProducts.map(product => (
+            <div key={product.id} className="bg-white p-6 rounded-2xl border-r-4 border-r-amber-500 border border-slate-100 shadow-sm flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center text-amber-600">
+                  <AlertTriangle size={24} />
+                </div>
+                <div>
+                  <h4 className="font-bold text-slate-900">تنبيه مخزون منخفض: {product.name}</h4>
+                  <p className="text-sm text-slate-500">الكمية الحالية ({product.stock}) أقل من الحد الأدنى ({product.min_stock})</p>
+                </div>
+              </div>
+              <button className="text-blue-600 font-bold text-sm hover:underline">طلب توريد</button>
+            </div>
+          ))
+        ) : (
+          <div className="bg-white p-12 rounded-3xl border border-dashed border-slate-200 text-center">
+            <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-300">
+              <Bell size={32} />
+            </div>
+            <p className="text-slate-500 font-medium">لا توجد تنبيهات جديدة حالياً</p>
+          </div>
+        )}
+
+        <div className="bg-blue-50 p-6 rounded-2xl border border-blue-100 flex items-center gap-4">
+          <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white">
+            <BarChart3 size={20} />
+          </div>
+          <div>
+            <h4 className="font-bold text-blue-900">مرحباً بك في نظام الموارد</h4>
+            <p className="text-sm text-blue-700">تم تحديث النظام بنجاح وتفعيل كافة الميزات المطلوبة.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const ReportsView = ({ onBack }: { onBack: () => void }) => {
   const [data, setData] = useState<any>(null);
@@ -377,14 +438,14 @@ const ReportsView = ({ onBack }: { onBack: () => void }) => {
 };
 
 const SettingsView = ({ onBack }: { onBack: () => void }) => {
-  const [settings, setSettings] = useState({ company_name: '', currency: '$', tax_enabled: false });
+  const [settings, setSettings] = useState({ company_name: '', currency: '$' });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     fetch('/api/settings')
       .then(res => res.json())
-      .then(data => setSettings({ ...data, tax_enabled: data.tax_enabled === 'true' }))
+      .then(data => setSettings({ ...data }))
       .finally(() => setLoading(false));
   }, []);
 
@@ -439,23 +500,10 @@ const SettingsView = ({ onBack }: { onBack: () => void }) => {
           />
         </div>
 
-        <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl">
-          <div>
-            <p className="font-bold text-slate-900">تفعيل الضريبة (15%)</p>
-            <p className="text-xs text-slate-500">إضافة الضريبة تلقائياً للفواتير</p>
-          </div>
-          <button 
-            onClick={() => setSettings({ ...settings, tax_enabled: !settings.tax_enabled })}
-            className={`w-12 h-6 rounded-full transition-colors relative ${settings.tax_enabled ? 'bg-blue-600' : 'bg-slate-300'}`}
-          >
-            <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${settings.tax_enabled ? 'left-1' : 'left-7'}`} />
-          </button>
-        </div>
-
         <button 
           onClick={handleSave}
           disabled={saving}
-          className="w-full bg-blue-600 text-white py-4 rounded-xl font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-200 disabled:opacity-50"
+          className="w-full bg-blue-600 text-white py-4 rounded-xl font-bold mt-4 hover:bg-blue-700 transition-colors shadow-lg shadow-blue-200 disabled:opacity-50"
         >
           {saving ? 'جاري الحفظ...' : 'حفظ الإعدادات'}
         </button>
@@ -504,7 +552,7 @@ const InventoryView = ({ products, onRefresh, onBack }: { products: Product[], o
       setSelectedId(null);
       onRefresh();
     } catch (err: any) {
-      alert(`لا يمكن حذف المنتج: ${err.message === 'FOREIGN KEY constraint failed' ? 'المنتج مرتبط بفواتير موجودة' : err.message}`);
+      alert(`حدث خطأ أثناء الحذف: ${err.message}`);
     }
   };
 
@@ -972,7 +1020,7 @@ const EntityView = ({ type, onRefresh, onBack }: { type: 'customer' | 'supplier'
       fetch(`/api/${type}s`).then(res => res.json()).then(setEntities);
       onRefresh();
     } catch (err: any) {
-      alert(`لا يمكن الحذف: ${err.message === 'FOREIGN KEY constraint failed' ? 'هذا السجل مرتبط بفواتير موجودة' : err.message}`);
+      alert(`حدث خطأ أثناء الحذف: ${err.message}`);
     }
   };
 
